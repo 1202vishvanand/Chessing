@@ -2,7 +2,7 @@ const {Chess}=ChessLib,$=id=>document.getElementById(id),DAY=864e5;
 function el(tag,attrs={},...kids){const e=document.createElement(tag);for(const k in attrs){if(k.startsWith("on"))e[k]=attrs[k];else if(attrs[k]!==false&&attrs[k]!=null)e.setAttribute(k,attrs[k])}e.append(...kids.flat().filter(x=>x!=null&&x!==false));return e}
 const btn=(t,fn,alt)=>el("button",{class:"act"+(alt?" alt":""),onclick:fn},t),card=(...k)=>el("div",{class:"card"},...k),bar=p=>el("div",{class:"bar"},el("i",{style:`width:${p}%`}));
 
-const NSV="http://www.w3.org/2000/svg",ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',play:'<circle cx="12" cy="6" r="3"/><path d="M9.5 21c0-5 1-8 2.5-9 1.5 1 2.5 4 2.5 9"/><path d="M6.5 21h11"/>',train:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',games:'<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',coach:'<path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1z"/>',flame:'<path d="M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 2.5 2 2.5.5-3-1-5 1-8.5z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>'};
+const NSV="http://www.w3.org/2000/svg",ICON={home:'<path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/>',book:'<path d="M4 4.5A2.5 2.5 0 0 1 6.5 2H20v16H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/>',play:'<circle cx="12" cy="6" r="3"/><path d="M9.5 21c0-5 1-8 2.5-9 1.5 1 2.5 4 2.5 9"/><path d="M6.5 21h11"/>',train:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.2"/>',games:'<path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/>',coach:'<path d="M4 5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-5 4v-4H5a1 1 0 0 1-1-1z"/>',flame:'<path d="M12 3c1 4 5 5.5 5 10.5a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5.5 2 1.5 2.5 2 2.5.5-3-1-5 1-8.5z"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>'};
 function icon(n){const sv=document.createElementNS(NSV,"svg");for(const [k,v] of Object.entries({viewBox:"0 0 24 24",fill:"none",stroke:"currentColor","stroke-width":2.2,"stroke-linecap":"round","stroke-linejoin":"round","aria-hidden":"true"}))sv.setAttribute(k,v);sv.innerHTML=ICON[n];return sv}
 function confetti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const box=el("div",{class:"confetti","aria-hidden":"true"}),c=["--acc","--sun","--coral","--mint","--sky"];for(let i=0;i<36;i++)box.append(el("i",{style:`left:${Math.random()*100}%;background:var(${c[i%5]});animation-delay:${Math.random()*.4}s;--dx:${Math.round((Math.random()-.5)*160)}px;--r:${Math.round(Math.random()*720)}deg`}));document.body.append(box);setTimeout(()=>box.remove(),2700)}
 
@@ -22,7 +22,7 @@ function save(){S.ts=Date.now();if(CLOUD){cloudSave();return}try{localStorage.se
 let Q=Promise.resolve(),saveTimer=null,lastErr="";
 const dbq=fn=>(Q=Q.then(fn).then(r=>{if(r?.error){lastErr=r.error.message;syncNote="Could not save to your account: "+lastErr}else syncNote="Saved to your account";return r}).catch(e=>{lastErr=String(e?.message||e);syncNote="Could not save to your account"}));
 function cloudSave(){if(!USER)return;clearTimeout(saveTimer);saveTimer=setTimeout(flush,800)}
-function flush(){clearTimeout(saveTimer);saveTimer=null;if(!USER)return Q;const {seen,outcome,...state}=S,id=USER.id;return dbq(()=>SB.from("profiles").update({state}).eq("id",id))}
+function flush(){clearTimeout(saveTimer);saveTimer=null;if(!USER)return Q;const {seen,outcome,passed,...state}=S,id=USER.id;return dbq(()=>SB.from("profiles").update({state}).eq("id",id))}
 function recordHistory(p,outcome){if(!CLOUD||!USER)return;const row={puzzle_id:p.id,lesson_id:p.li+1,outcome};dbq(()=>SB.from("user_puzzle_history").upsert(row,{onConflict:"user_id,puzzle_id"}))}
 async function hydrate(){S=blank();
  let {data:prof,error}=await SB.from("profiles").select("display_name,state").eq("id",USER.id).maybeSingle();
@@ -30,6 +30,7 @@ async function hydrate(){S=blank();
  if(!prof){const r=await SB.from("profiles").insert({id:USER.id,display_name:USER.user_metadata?.display_name||USER.email.split("@")[0]}).select("display_name,state").single();if(r.error)throw r.error;prof=r.data}
  Object.assign(S,prof.state||{});S.name=prof.display_name;migrate();
  const h=await SB.from("user_puzzle_history").select("puzzle_id,outcome,seen_at").eq("user_id",USER.id).limit(5000);if(h.error)throw h.error;
+ const lp=await SB.from("lesson_progress").select("lesson_id").eq("user_id",USER.id);if(lp.error)throw lp.error;S.passed={};lp.data.forEach(r=>S.passed[r.lesson_id-1]=1);
  h.data.forEach(r=>{S.seen[r.puzzle_id]=Date.parse(r.seen_at);if(r.outcome!="seen")S.outcome[r.puzzle_id]=r.outcome});syncNote="Saved to your account"}
 async function setUser(u){if(USER&&USER.id!=u?.id)await flush();USER=u;AUTHING=true;S=blank();render0();
  try{if(u)await hydrate()}catch(e){USER=null;S=blank();AUTHING=false;view.replaceChildren(card(el("h3",{},"Could not load your account"),el("p",{},String(e.message||e)),el("p",{class:"mut"},"Check that supabase/schema.sql has been run in your project."),btn("Log out",()=>SB.auth.signOut(),true)));return}
@@ -62,6 +63,12 @@ async function connect(){if(CLOUD||!window.claude?.use)return;
   remote=ref;if(S.ts)push()}catch{}}
 function today(){const d=new Date().toLocaleDateString("en-CA");if(!S.days.includes(d)){S.days.push(d);S.days=S.days.slice(-60)}}
 function streak(){let n=0,t=new Date();if(!S.days.includes(t.toLocaleDateString("en-CA")))t.setDate(t.getDate()-1);while(S.days.includes(t.toLocaleDateString("en-CA"))){n++;t.setDate(t.getDate()-1)}return n}
+/* A lesson is open when the one before it is passed (and, so lesson comes before game, its level has been reached). */
+const lessonLocked=i=>i>0&&!S.passed[i-1]||S.level<(i>>1)+1;
+let lessonNotice="";
+function completeLesson(i){if(!CLOUD)return;dbq(async()=>{const r=await SB.from("lesson_progress").upsert({lesson_id:i+1},{onConflict:"user_id,lesson_id",ignoreDuplicates:true});
+  if(r.error){delete S.passed[i];lessonNotice=`Lesson ${i+1} could not be saved as complete (${r.error.message}). It stays locked until the server accepts it.`;save();if(location.hash.startsWith("#lesson"))location.hash="learn";else route()}return r})}
+const lockedBtn=(t="Locked")=>el("button",{class:"act alt",disabled:"true"},icon("lock"),t);
 const lessonsFor=n=>[2*n-2,2*n-1],nextLesson=()=>lessonsFor(S.level).find(i=>!S.passed[i]),band=()=>nextLesson()??2*S.level-1;
 const stat=i=>S.stats[i]||(S.stats[i]={ok:0,bad:0,game:0});
 const mastery=i=>{const s=S.stats[i];if(!s)return null;const t=s.ok+s.bad+s.game;return t?Math.round(100*s.ok/t):null};
@@ -132,7 +139,7 @@ function question(p,host,onSolved){
  const squares=()=>{if(q.a=="+")return[...new Set(g.moves({verbose:true}).filter(m=>/[+#]/.test(m.san)).map(m=>m.to))];if(typeof q.a=="string")return g.moves({square:q.a.slice(1),verbose:true}).map(m=>m.to);return q.a};
  const say=(t,c)=>{fb.textContent=t;fb.className=c||""};
  function miss(){if(!missed){missed=true;stat(li).bad++;S.review[li+"."+qi]={box:0,due:Date.now()};S.seen[p.id]=S.seen[p.id]||Date.now();recordHistory(p,"missed");save()}}
- function done(revealed){solved=true;today();if(!revealed&&!missed)stat(li).ok++;if(!revealed){S.outcome[p.id]=missed?"missed":"passed";recordHistory(p,S.outcome[p.id])}save();
+ function done(revealed){solved=true;today();if(!revealed&&!missed)stat(li).ok++;if(!revealed){S.outcome[p.id]="passed";recordHistory(p,"passed")}save();
   say((revealed?"Answer shown. ":"Correct. ")+q.why,revealed?"no":"ok");tools.hidden=true;opts.querySelectorAll("button").forEach(b=>b.disabled=true);
   next.append(btn("Continue",()=>onSolved(!revealed,missed)));
   const a=askBox(()=>`Position (FEN): ${q.f}\nQuestion: ${q.p}\nVerified explanation: ${q.why}\nExplain the idea for this student and how to spot it in a real game.`);if(a)extra.append(a)}
@@ -174,22 +181,23 @@ function home(){
   el("h3",{},"Your ten levels"),el("ol",{class:"ladder"},[...Array(10).keys()].map(k=>{const L=k+1,st=L<S.level?"done":L==S.level?"cur":"";return el("li",{class:"rung "+st,"aria-label":`Level ${L}, about ${rating(L)}${st=="done"?", beaten":st?", your level":""}`},el("b",{},st=="done"?"✓":L),el("small",{},rating(L)))})),
   el("p",{class:"mut"},`${S.wins} won · ${S.losses} lost`),
   rest.length?el("h3",{style:"margin-top:22px"},"Up next"):null,rest.length?el("div",{class:"grid"},rest.map(x=>{const [t,ic]=kind(x[1]);return el("div",{class:"card tile step "+t},el("span",{class:"ic"},icon(ic)),el("p",{},x[0]),btn(x[2],()=>location.hash=x[1],true))})):null,
-  el("h3",{style:"margin-top:22px"},"Needs work"),weak().length?el("div",{class:"grid"},weak().map(([j,p])=>card(el("h3",{},LESSONS[j][0]),bar(p),el("small",{},`${p}% mastery`),el("div",{},btn("Practise",()=>location.hash="lesson-"+(j+1),true))))):el("p",{class:"mut"},"Your weak topics appear here after you answer questions or lose a game."),
+  el("h3",{style:"margin-top:22px"},"Needs work"),weak().length?el("div",{class:"grid"},weak().map(([j,p])=>card(el("h3",{},LESSONS[j][0]),bar(p),el("small",{},`${p}% mastery`),el("div",{},lessonLocked(j)?lockedBtn():btn("Practise",()=>location.hash="lesson-"+(j+1),true))))):el("p",{class:"mut"},"Your weak topics appear here after you answer questions or lose a game."),
   el("p",{},el("small",{},syncNote)));
 }
 function learn(){
  const T5=["t-acc","t-coral","t-mint","t-sun","t-sky"];
- put(el("h2",{},"Lessons"),el("p",{class:"mut"},"Each level has two lessons. Pass both, then play that level's game. Solve every question without showing the answer to pass."),
+ put(lessonNotice?card(el("p",{class:"msg no"},lessonNotice)):null,el("h2",{},"Lessons"),el("p",{class:"mut"},"Lessons unlock one at a time. Pass a lesson by solving all four of its questions without showing the answer."),
   [...Array(10).keys()].map(k=>{const L=k+1,cls=T5[k%5];return el("section",{class:"lvl "+cls},el("div",{class:"lvh"},el("span",{class:"badge"},L),el("h3",{},`Level ${L}`),el("small",{},`opponent about ${rating(L)}`),L==S.level?el("span",{class:"chip c-acc"},"Your level"):null),
-   el("div",{class:"grid"},[2*k,2*k+1].map(i=>el("button",{class:"card les tile "+cls+(S.passed[i]?" done":"")+(i==nextLesson()?" cur":""),onclick:()=>location.hash="lesson-"+(i+1)},el("small",{},`Lesson ${i+1}`),el("h3",{},LESSONS[i][0]),el("div",{},LESSONS[i][1]),el("span",{class:"chip st"},S.passed[i]?"✓ Passed":i==nextLesson()?"Up next":mastery(i)!=null?`${mastery(i)}% mastery`:"Not started")))))}))}
+   el("div",{class:"grid"},[2*k,2*k+1].map(i=>{const lk=lessonLocked(i);return el("button",{class:"card les tile "+cls+(S.passed[i]?" done":"")+(i==nextLesson()?" cur":"")+(lk?" locked":""),disabled:lk?"true":null,"aria-disabled":lk?"true":null,onclick:()=>{if(!lk)location.hash="lesson-"+(i+1)}},el("small",{},`Lesson ${i+1}`),el("h3",{},LESSONS[i][0]),el("div",{},LESSONS[i][1]),el("span",{class:"chip st"},lk?[icon("lock"),i>0&&!S.passed[i-1]?`Locked: pass lesson ${i} first`:"Locked: beat the previous level"]:S.passed[i]?"✓ Passed":i==nextLesson()?"Up next":mastery(i)!=null?`${mastery(i)}% mastery`:"Not started"))})))}))}
 function lesson(i){
+ if(lessonLocked(i)){const need=i>0&&!S.passed[i-1]?i-1:null;view.append(card(el("div",{class:"say"},pip("think"),el("div",{},el("h2",{},`Lesson ${i+1} is locked`),el("p",{},need!=null?`Pass lesson ${need+1}, ${LESSONS[need][0]}, first.`:`Beat the level ${(i>>1)} game first.`),btn(nextLesson()!=null?`Go to lesson ${nextLesson()+1}`:"Play the level game",()=>location.hash=nextLesson()!=null?"lesson-"+(nextLesson()+1):"play")))));return}
  const l=LESSONS[i],n=Puzzles.SET_SIZE;let todo=[],solved=0,used=new Set();
  const head=el("div"),body=el("div");view.append(head,body);
  function header(){head.replaceChildren(el("a",{href:"#learn"},"← All lessons"),el("h2",{},`${i+1}. ${l[0]}`),el("div",{class:"dots"},[...Array(n).keys()].map(k=>el("b",{class:k<solved?"y":k==solved?"c":""}))))}
  function intro(){header();const b=Board(),[fen,san,cap]=l[3],note=el("p",{"aria-live":"polite"});const reset=()=>b.set({game:new Chess(fen)});reset();
   body.replaceChildren(el("div",{class:"cols"},el("div",{},b.node),el("div",{},card(el("h3",{},l[1]),el("ul",{},l[2].map(t=>el("li",{},t))),btn("Show the example",()=>{const g=new Chess(fen),m=g.move(san);b.set({game:g,last:[m.from,m.to]});note.textContent=`${m.san}: ${cap}`},true),btn("Reset",()=>{reset();note.textContent=""},true),note,btn(`Start ${n} questions`,()=>{todo=Puzzles.pickSet(i,S.seen,n);todo.forEach(x=>used.add(x.id));termCards(Puzzles.termsFor(i),body,run,header)})))))}
  function run(){header();body.replaceChildren();
-  if(solved>=n){S.passed[i]=1;save();const nx=nextLesson(),mine=lessonsFor(S.level).includes(i);
+  if(solved>=n){if(!S.passed[i]){S.passed[i]=1;save();completeLesson(i)}const nx=nextLesson(),mine=lessonsFor(S.level).includes(i);
    body.append(card(el("div",{class:"say"},pip("happy"),el("div",{},el("h2",{},"Lesson passed!"),el("p",{},nx!=null?`Next for level ${S.level}: ${LESSONS[nx][0]}.`:mine?`Now the game: beat level ${S.level}.`:"Good revision."),nx!=null?btn("Next lesson",()=>location.hash="lesson-"+(nx+1)):btn(`Play level ${S.level}`,()=>location.hash="play")))));confetti();return}
   question(todo[0],body,ok=>{todo.shift();if(ok)solved++;else{const f=Puzzles.fresh(i,S.seen,used)||Puzzles.fresh(i,S.seen,new Set());if(f){used.add(f.id);todo.push(f)}}run()})}
  intro();
@@ -200,7 +208,7 @@ function train(){
   body.append(card(el("h3",{},"Spaced review"),el("p",{},list.length?`${list.length} due now. Missed questions return after 1, 3 and 7 days.`:`Nothing due. ${Object.keys(S.review).length} scheduled for later.`),list.length?btn("Start review",()=>review(list)):null));
   const P=S.plan;body.append(el("h3",{style:"margin-top:16px"},"From your games"));
   if(!P){body.append(el("p",{class:"mut"},"After a loss, Stockfish turns your mistakes into drills here."));return}
-  body.append(el("div",{class:"grid"},P.items.map(x=>card(el("h3",{},T[x.k][1]),el("p",{},`${x.n} time${x.n>1?"s":""} at level ${P.level}`),btn("Revise "+LESSONS[T[x.k][0]][0],()=>location.hash="lesson-"+(T[x.k][0]+1),true))),P.drills.map((x,n)=>card(el("h3",{},`Move ${x.move}${x.done?" ✓":""}`),el("p",{},`You played ${x.played}.`),btn("Solve",()=>drill(n))))));
+  body.append(el("div",{class:"grid"},P.items.map(x=>card(el("h3",{},T[x.k][1]),el("p",{},`${x.n} time${x.n>1?"s":""} at level ${P.level}`),lessonLocked(T[x.k][0])?lockedBtn("Locked: unlocks as you progress"):btn("Revise "+LESSONS[T[x.k][0]][0],()=>location.hash="lesson-"+(T[x.k][0]+1),true))),P.drills.map((x,n)=>card(el("h3",{},`Move ${x.move}${x.done?" ✓":""}`),el("p",{},`You played ${x.played}.`),btn("Solve",()=>drill(n))))));
  }
  function review(list){body.replaceChildren();if(!list.length)return menu();const key=list[0],[li,qi]=key.split(".").map(Number),p=Puzzles.forReview(li,qi,S.seen);
   body.append(el("p",{class:"mut"},`${list.length} left · ${LESSONS[li][0]}`));

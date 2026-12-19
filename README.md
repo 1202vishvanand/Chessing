@@ -70,3 +70,7 @@ Without setup the app runs as before and saves progress in this browser. To turn
 6. Email sign-ups need the confirmation link by default. For quick testing, switch off "Confirm email" under Authentication, Providers, Email.
 
 Once the URL is set, visitors who are not signed in only see the login page.
+
+### Lesson locking
+
+Lessons open one at a time. Lesson N+1 unlocks when lesson N is complete (four different puzzles solved without Show answer), and a lesson of the next level also needs the previous level's game won. With accounts on, completion is stored in `lesson_progress`. The database only accepts a completion row when the previous lesson is already complete and the user has four passed puzzles in `user_puzzle_history` for that lesson. Rows cannot be updated or deleted from the browser. After changing the puzzle list, regenerate the catalogue with `node tools/gen_puzzles_sql.js` and re-run `supabase/schema.sql`.
