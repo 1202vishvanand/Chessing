@@ -49,7 +49,9 @@ function init(){if(ready)return;ready=true;
 init();
 
 /* ---------- ratings ---------- */
-const ratingOf=(li,qi)=>Math.max(MIN_RATING,Math.min(MAX_RATING,MIN_RATING+Math.round((MAX_RATING-MIN_RATING)*li/19)+qi*6));
+/* Lesson k of 20 owns a 45-point band starting at 1100 + 45k, so lessons climb from 1100 to 2000 and never overlap. Questions spread across their lesson's band. */
+const ratingOf=(li,qi)=>{const n=Math.max(2,LESSONS[li][4].length);return Math.max(MIN_RATING,Math.min(MAX_RATING,MIN_RATING+45*li+Math.round(44*qi/(n-1))))};
+const inRange=p=>p.rating>=MIN_RATING&&p.rating<=MAX_RATING;
 
 /* ---------- variants ---------- */
 const flipSq=(sq,v)=>{let f=FILES.indexOf(sq[0]),r=+sq[1];if(v.includes("m"))f=7-f;if(v.includes("c"))r=9-r;return FILES[f]+r};
@@ -84,10 +86,11 @@ function mkVariant(li,qi,v){const b=mkBase(li,qi);if(!b)return null;const q=b.q,
  const nq={...q,f,a,p:tx(q.p,v),hint:bad(q.hint)?GENERIC_HINT:tx(q.hint,v),why:bad(q.why)?GENERIC_WHY:tx(q.why,v)};
  if(q.t=="c")nq.o=q.o.map(o=>SAN_RE.test(o)?o:tx(o,v));
  return{id:id+"~"+v,base:id,li,qi,v,q:nq,rating:b.rating}}
-function pool(li){if(cache.has(li))return cache.get(li);const out=[],n=LESSONS[li][4].length,fens=new Set();
+function pool(li){if(cache.has(li))return cache.get(li);const raw=poolRaw(li),out=raw.filter(inRange);cache.set(li,out);return out}
+function poolRaw(li){const out=[],n=LESSONS[li][4].length,fens=new Set();
  for(let qi=0;qi<n;qi++){const b=mkBase(li,qi);out.push(b);fens.add(b.q.f+"|"+b.q.p)}
  for(const v of ["m","c","mc"])for(let qi=0;qi<n;qi++){const x=mkVariant(li,qi,v);if(x&&!fens.has(x.q.f+"|"+x.q.p)){fens.add(x.q.f+"|"+x.q.p);out.push(x)}}
- cache.set(li,out);return out}
+ return out}
 function byId(id){const [b,v]=String(id).split("~"),[l,q]=b.split(".").map(Number);if(!(l>=1&&l<=LESSONS.length))return null;return pool(l-1).find(p=>p.id==(v?b+"~"+v:b))||null}
 
 /* ---------- picking ---------- */

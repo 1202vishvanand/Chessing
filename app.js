@@ -111,9 +111,9 @@ function ask(fen,{elo,time,depth=14,multipv=1}={}){
   sf.postMessage("setoption name Skill Level value 20");sf.postMessage("setoption name MultiPV value "+multipv);sf.postMessage("setoption name UCI_LimitStrength value "+(elo?"true":"false"));if(elo)sf.postMessage("setoption name UCI_Elo value "+elo);sf.postMessage("position fen "+fen);sf.postMessage(time?"go movetime "+time:"go depth "+depth)});
  const p=queue.then(run);queue=p.catch(()=>{});return p}
 const uci=u=>({from:u.slice(0,2),to:u.slice(2,4),promotion:u[4]});
-/* Level n is rated 800+200n (1000 to 2800). Levels 3-10 use Stockfish's Elo limiter (its lowest setting is 1320). Levels 1-2 pick a random move from those losing at most `loss` centipawns; those windows were tuned by playing them against the 1320 setting. Ratings are approximate and on Stockfish's scale, not Lichess's. */
-const rating=n=>800+200*n;
-const LEVELS=[[340,0,0],[250,0,0],[0,1400,800],[0,1600,1000],[0,1800,1200],[0,2000,1500],[0,2200,2000],[0,2400,2500],[0,2600,3000],[0,2800,3000]];
+/* Level n is rated 1000+100n (1100 to 2000). Levels 3-10 use Stockfish's Elo limiter (its lowest setting is 1320). Levels 1-2 pick a random move from those losing at most `loss` centipawns; those windows were tuned by playing them against the 1320 setting. Ratings are approximate and on Stockfish's scale, not Lichess's. */
+const rating=n=>1000+100*n;
+const LEVELS=[[300,0,0],[270,0,0],[0,1320,500],[0,1400,800],[0,1500,1000],[0,1600,1200],[0,1700,1500],[0,1800,2000],[0,1900,2500],[0,2000,3000]];
 const strength=n=>{const [loss,elo,time]=LEVELS[n-1];return loss?{loss,depth:9,multipv:8}:{elo,time}};
 
 /* ---------- AI tutor ---------- */
@@ -153,7 +153,7 @@ function question(p,host,onSolved){
  const showBtn=btn("Show answer",()=>{miss();if(q.t=="m"){const t=new Chess(q.f),m=t.move(wanted()[0].san);done(true);fb.textContent=`Answer: ${m.san}. ${q.why}`;show(t,[m.from,m.to])}else if(q.t=="s"){picked=new Set(squares());done(true);show(g)}},true);showBtn.hidden=true;
  const tools=el("div",{},btn("Hint",()=>{say(q.hint||"Look for checks, captures and threats.");if(q.t=="m"){hint=[wanted()[0].from];show(g)}},true),q.t=="c"?null:showBtn);
  const turn=q.t=="c"?"":`${g.turn()=="w"?"White":"Black"} to move`;
- host.append(el("div",{class:"cols"},el("div",{},board.node),el("div",{},card(el("small",{},turn||"Think it through"),el("h3",{},q.p),q.t=="s"?el("small",{},"Tap squares to select them, then check."):q.t=="m"?el("small",{},"Tap a piece, then its destination."):null,opts,fb,tools,next,extra))));
+ host.append(el("div",{class:"cols"},el("div",{},board.node),el("div",{},card(el("small",{},(turn||"Think it through")+` · puzzle rating ${p.rating}`),el("h3",{},q.p),q.t=="s"?el("small",{},"Tap squares to select them, then check."):q.t=="m"?el("small",{},"Tap a piece, then its destination."):null,opts,fb,tools,next,extra))));
  show(g);
 }
 

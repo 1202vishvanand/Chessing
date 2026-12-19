@@ -74,3 +74,7 @@ Once the URL is set, visitors who are not signed in only see the login page.
 ### Lesson locking
 
 Lessons open one at a time. Lesson N+1 unlocks when lesson N is complete (four different puzzles solved without Show answer), and a lesson of the next level also needs the previous level's game won. With accounts on, completion is stored in `lesson_progress`. The database only accepts a completion row when the previous lesson is already complete and the user has four passed puzzles in `user_puzzle_history` for that lesson. Rows cannot be updated or deleted from the browser. After changing the puzzle list, regenerate the catalogue with `node tools/gen_puzzles_sql.js` and re-run `supabase/schema.sql`.
+
+### Difficulty
+
+Level n plays at about 1000 + 100n, so level 1 is about 1100 and level 10 about 2000 (Stockfish's own scale, not Lichess's). Levels 3 to 10 use Stockfish's Elo limiter (1320 to 2000). Levels 1 and 2 are below its minimum, so they pick randomly among sound-looking moves; their strength was measured against the 1320 setting (about 0.22 and 0.28 score), so treat it as approximate. Puzzle ratings run from 1100 (lesson 1) to 2000 (lesson 20); each lesson has its own band, so they climb without overlapping. The `puzzles` table enforces `rating between 1100 and 2000`, and `puzzles_for_lesson(l)` returns a lesson's puzzles in that band, easiest first.
