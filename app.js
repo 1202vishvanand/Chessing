@@ -96,15 +96,26 @@ function question(li,qi,host,onSolved){
   const a=askBox(()=>`Position (FEN): ${q.f}\nQuestion: ${q.p}\nVerified explanation: ${q.why}\nExplain the idea for this student and how to spot it in a real game.`);if(a)extra.append(a)}
  const opts=el("div");
  const show=(game,last)=>board.set({game,side:g.turn(),last,hint,picked,pick:q.t=="s"&&!solved?sq=>{picked.has(sq)?picked.delete(sq):picked.add(sq);board.draw()}:null,move:q.t=="m"&&!solved?play:null});
- function play(mv){const t=new Chess(q.f),m=t.move(mv);if(wanted().some(x=>x.san==m.san)){done();show(t,[m.from,m.to])}else{miss();say(`${m.san} isn't it. Try again.`,"no");show(g)}}
- if(q.t=="c")q.o.forEach((o,i)=>opts.append(el("button",{class:"act alt opt",onclick:e=>{if(solved)return;if(i==q.a)done();else{miss();e.target.disabled=true;say("Not quite. Try another.","no")}}},o)));
- if(q.t=="s")opts.append(btn("Check my squares",()=>{const w=squares();const right=[...picked].filter(x=>w.includes(x)).length;if(right==w.length&&picked.size==w.length){done();show(g)}else{miss();say(`${right} of ${w.length} found, ${picked.size-right} wrong.`,"no")}}));
- const tools=el("div",{},btn("Hint",()=>{say(q.hint||"Look for checks, captures and threats.");if(q.t=="m"){hint=[wanted()[0].from];show(g)}},true),
-  btn("Show answer",()=>{miss();if(q.t=="m"){const t=new Chess(q.f),m=t.move(wanted()[0].san);done(true);fb.textContent=`Answer: ${m.san}. ${q.why}`;show(t,[m.from,m.to])}else if(q.t=="s"){picked=new Set(squares());done(true);show(g)}else{done(true);fb.textContent=`Answer: ${q.o[q.a]}. ${q.why}`}},true));
+ function play(mv){const t=new Chess(q.f),m=t.move(mv);if(wanted().some(x=>x.san==m.san)){done();show(t,[m.from,m.to])}else{miss();showBtn.hidden=false;say(`${m.san} isn't it. Try again, or use Show answer.`,"no");show(g)}}
+ if(q.t=="c")q.o.forEach((o,i)=>opts.append(el("button",{class:"act alt opt",onclick:()=>{if(solved)return;const ok=i==q.a,bs=[...opts.children];
+  bs.forEach((b,k)=>{b.disabled=true;if(k==q.a)b.classList.add("right");else if(k==i)b.classList.add("wrong")});
+  if(ok)done();else{miss();solved=true;today();save();say(`Not quite. The answer is "${q.o[q.a]}". ${q.why}`,"no");tools.hidden=true;next.append(btn("Continue",()=>onSolved(false,true)))}}},o)));
+ if(q.t=="s")opts.append(btn("Check my squares",()=>{const w=squares();const right=[...picked].filter(x=>w.includes(x)).length;if(right==w.length&&picked.size==w.length){done();show(g)}else{miss();showBtn.hidden=false;say(`${right} of ${w.length} found, ${picked.size-right} wrong. Try again, or use Show answer.`,"no")}}));
+ const showBtn=btn("Show answer",()=>{miss();if(q.t=="m"){const t=new Chess(q.f),m=t.move(wanted()[0].san);done(true);fb.textContent=`Answer: ${m.san}. ${q.why}`;show(t,[m.from,m.to])}else if(q.t=="s"){picked=new Set(squares());done(true);show(g)}},true);showBtn.hidden=true;
+ const tools=el("div",{},btn("Hint",()=>{say(q.hint||"Look for checks, captures and threats.");if(q.t=="m"){hint=[wanted()[0].from];show(g)}},true),q.t=="c"?null:showBtn);
  const turn=q.t=="c"?"":`${g.turn()=="w"?"White":"Black"} to move`;
  host.append(el("div",{class:"cols"},el("div",{},board.node),el("div",{},card(el("small",{},turn||"Think it through"),el("h3",{},q.p),q.t=="s"?el("small",{},"Tap squares to select them, then check."):q.t=="m"?el("small",{},"Tap a piece, then its destination."):null,opts,fb,tools,next,extra))));
  show(g);
 }
+
+/* ---------- term intro cards: shown before a puzzle set, one per term, with a mini example ---------- */
+function termCards(ids,host,done,before){
+ ids=ids.filter(Boolean);let k=0;
+ const next=()=>{if(k>=ids.length){done();return}const t=Puzzles.termData(ids[k]),b=Board(),note=el("p",{"aria-live":"polite"}),g0=()=>new Chess(t.fen),side=g0().turn();
+  b.set({game:g0(),side});if(before)before();
+  const ex=btn("Show the example",()=>{const g=g0(),m=g.move(t.san);b.set({game:g,side,last:[m.from,m.to]});note.textContent=`${m.san}: ${t.cap}`;ex.disabled=true},true);
+  host.replaceChildren(el("div",{class:"cols"},el("div",{},b.node),el("div",{},card(el("small",{},`New term ${k+1} of ${ids.length}`),el("h3",{},t.name),el("p",{},t.def),ex,btn("Reset",()=>{b.set({game:g0(),side});note.textContent="";ex.disabled=false},true),note,el("div",{},btn("Got it",()=>{S.termsSeen=S.termsSeen||{};S.termsSeen[t.id]=1;save();k++;next()}))))))};
+ next()}
 
 /* ---------- views ---------- */
 const view=$("view"),put=(...k)=>view.append(...k.flat(9).filter(x=>x!=null&&x!==false));
@@ -134,7 +145,7 @@ function lesson(i){
  const head=el("div"),body=el("div");view.append(head,body);
  function header(){head.replaceChildren(el("a",{href:"#learn"},"← All lessons"),el("h2",{},`${i+1}. ${l[0]}`),el("div",{class:"dots"},[...Array(n).keys()].map(k=>el("b",{class:good.has(k)?"y":k==todo[0]?"c":""}))))}
  function intro(){header();const b=Board(),[fen,san,cap]=l[3],note=el("p",{"aria-live":"polite"});const reset=()=>b.set({game:new Chess(fen)});reset();
-  body.replaceChildren(el("div",{class:"cols"},el("div",{},b.node),el("div",{},card(el("h3",{},l[1]),el("ul",{},l[2].map(t=>el("li",{},t))),btn("Show the example",()=>{const g=new Chess(fen),m=g.move(san);b.set({game:g,last:[m.from,m.to]});note.textContent=`${m.san}: ${cap}`},true),btn("Reset",()=>{reset();note.textContent=""},true),note,btn(`Start ${n} questions`,run)))))}
+  body.replaceChildren(el("div",{class:"cols"},el("div",{},b.node),el("div",{},card(el("h3",{},l[1]),el("ul",{},l[2].map(t=>el("li",{},t))),btn("Show the example",()=>{const g=new Chess(fen),m=g.move(san);b.set({game:g,last:[m.from,m.to]});note.textContent=`${m.san}: ${cap}`},true),btn("Reset",()=>{reset();note.textContent=""},true),note,btn(`Start ${n} questions`,()=>termCards(Puzzles.termsFor(i),body,run,header))))))}
  function run(){header();body.replaceChildren();
   if(!todo.length){S.passed[i]=1;save();const nx=nextLesson(),mine=lessonsFor(S.level).includes(i);
    body.append(card(el("div",{class:"say"},pip("happy"),el("div",{},el("h2",{},"Lesson passed!"),el("p",{},nx!=null?`Next for level ${S.level}: ${LESSONS[nx][0]}.`:mine?`Now the game: beat level ${S.level}.`:"Good revision."),nx!=null?btn("Next lesson",()=>location.hash="lesson-"+(nx+1)):btn(`Play level ${S.level}`,()=>location.hash="play")))));confetti();return}
