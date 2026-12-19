@@ -59,7 +59,7 @@ function flipFen(fen,v){const p=fen.split(" ");let rows=p[0].split("/");
   p[1]=p[1]=="w"?"b":"w";if(p[2]!="-")p[2]=[...p[2]].map(ch=>ch==ch.toUpperCase()?ch.toLowerCase():ch.toUpperCase()).join("");if(p[3]!="-")p[3]=flipSq(p[3],"c")}
  p[0]=rows.join("/");return p.join(" ")}
 const SAN_RE=/(?:\b[KQRBN][a-h]?[1-8]?x?[a-h][1-8]\b|\bO-O|\b[a-h]x[a-h][1-8]\b|\b[a-h][1-8]=[QRBN]\b|\b\d+\.{1,3}\s?[A-Za-z])/;
-const RISKY_RE=/\b(left|right|up|down|forward|backward|kingside|queenside|castl\w*|corner|edge|clockwise|cut off)\b/i;
+const RISKY_RE=/\b(left|right|up|down|forward|backward|kingside|queenside|castl\w*|corner|edge|clockwise|cut off|king's (?:knight|bishop|rook|pawn|side)|queen's (?:knight|bishop|rook|pawn|side))\b/i;
 function tx(text,v){let t=String(text||"");
  t=t.replace(/\b([a-h][1-8])\b/g,s=>flipSq(s,v));
  if(v.includes("m"))t=t.replace(/\b([a-h])-file\b/g,(_,f)=>FILES[7-FILES.indexOf(f)]+"-file").replace(/\b([a-h])-pawn\b/g,(_,f)=>FILES[7-FILES.indexOf(f)]+"-pawn");
@@ -107,5 +107,4 @@ function forReview(li,qi,seen,exclude=new Set()){const all=pool(li).filter(p=>!e
 
 return{TERMS,LESSON_TERMS,termsFor,termData,pool,byId,pickSet,fresh,forReview,ratingOf,flipFen,flipSq,MIN_RATING,MAX_RATING,SET_SIZE,all:()=>LESSONS.flatMap((_,li)=>pool(li))};
 });
-
-window.Puzzles=window.Puzzles(ChessLib.Chess,LESSONS,{});
+window.Puzzles=window.Puzzles(ChessLib.Chess,LESSONS,typeof EXTRA!=="undefined"?EXTRA:{});

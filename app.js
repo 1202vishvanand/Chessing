@@ -7,7 +7,7 @@ function icon(n){const sv=document.createElementNS(NSV,"svg");for(const [k,v] of
 function confetti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const box=el("div",{class:"confetti","aria-hidden":"true"}),c=["--acc","--sun","--coral","--mint","--sky"];for(let i=0;i<36;i++)box.append(el("i",{style:`left:${Math.random()*100}%;background:var(${c[i%5]});animation-delay:${Math.random()*.4}s;--dx:${Math.round((Math.random()-.5)*160)}px;--r:${Math.round(Math.random()*720)}deg`}));document.body.append(box);setTimeout(()=>box.remove(),2700)}
 
 /* ---------- state ---------- */
-let S={v:0,level:1,game:null,pending:null,history:[],plan:null,passed:{},stats:{},review:{},days:[],wins:0,losses:0,ts:0};
+let S={outcome:{},seen:{},termsSeen:{},v:0,level:1,game:null,pending:null,history:[],plan:null,passed:{},stats:{},review:{},days:[],wins:0,losses:0,ts:0};
 try{const v=localStorage.getItem("rungs2")||localStorage.getItem("rungs");if(v)Object.assign(S,JSON.parse(v))}catch{}
 function addGame(game,result,level){const rec={id:Date.now(),me:game.me,level,result,moves:game.moves.slice(),date:new Date().toLocaleDateString("en-CA"),review:null};S.history.unshift(rec);S.history=S.history.slice(0,6);return rec}
 function migrate(){if(S.v!=3){S.level=Math.min(10,Math.max(1,Math.ceil(S.level/10)));S.v=3}
@@ -82,15 +82,19 @@ async function tutor(prompt,out,b){if(b)b.disabled=true;out.textContent="Coach i
  finally{if(b)b.disabled=false}}
 function askBox(context){if(!sample)return null;const out=el("p",{class:"msg","aria-live":"polite"});const b=btn("Ask the AI coach to explain",()=>tutor(context(),out,b),true);return el("div",{},b,out)}
 
+/* ---------- puzzle history: every puzzle id the student has been shown (local store; mirrors the user_puzzle_history table in supabase/schema.sql) ---------- */
+function markSeen(p){S.seen[p.id]=Date.now();save()}
+const seenSet=()=>S.seen;
+
 /* ---------- question runner (lessons and review) ---------- */
-function question(li,qi,host,onSolved){
- const q=LESSONS[li][4][qi],g=new Chess(q.f),board=Board(),fb=el("p",{"aria-live":"polite"}),extra=el("div"),next=el("div");
+function question(p,host,onSolved){
+ markSeen(p);const li=p.li,qi=p.qi,q=p.q,g=new Chess(q.f),board=Board(),fb=el("p",{"aria-live":"polite"}),extra=el("div"),next=el("div");
  let missed=false,solved=false,picked=new Set(),hint=[];
  const wanted=()=>{const mv=g.moves({verbose:true});if(q.a=="#")return mv.filter(m=>m.san.endsWith("#"));if(q.t=="m")return mv.filter(m=>q.a.includes(m.san));return[]};
  const squares=()=>{if(q.a=="+")return[...new Set(g.moves({verbose:true}).filter(m=>/[+#]/.test(m.san)).map(m=>m.to))];if(typeof q.a=="string")return g.moves({square:q.a.slice(1),verbose:true}).map(m=>m.to);return q.a};
  const say=(t,c)=>{fb.textContent=t;fb.className=c||""};
- function miss(){if(!missed){missed=true;stat(li).bad++;S.review[li+"."+qi]={box:0,due:Date.now()};save()}}
- function done(revealed){solved=true;today();if(!revealed&&!missed)stat(li).ok++;save();
+ function miss(){if(!missed){missed=true;stat(li).bad++;S.review[li+"."+qi]={box:0,due:Date.now()};S.seen[p.id]=S.seen[p.id]||Date.now();save()}}
+ function done(revealed){solved=true;today();if(!revealed&&!missed)stat(li).ok++;if(!revealed)S.outcome[p.id]=missed?"missed":"passed";save();
   say((revealed?"Answer shown. ":"Correct. ")+q.why,revealed?"no":"ok");tools.hidden=true;opts.querySelectorAll("button").forEach(b=>b.disabled=true);
   next.append(btn("Continue",()=>onSolved(!revealed,missed)));
   const a=askBox(()=>`Position (FEN): ${q.f}\nQuestion: ${q.p}\nVerified explanation: ${q.why}\nExplain the idea for this student and how to spot it in a real game.`);if(a)extra.append(a)}
@@ -141,15 +145,15 @@ function learn(){
   [...Array(10).keys()].map(k=>{const L=k+1,cls=T5[k%5];return el("section",{class:"lvl "+cls},el("div",{class:"lvh"},el("span",{class:"badge"},L),el("h3",{},`Level ${L}`),el("small",{},`opponent about ${rating(L)}`),L==S.level?el("span",{class:"chip c-acc"},"Your level"):null),
    el("div",{class:"grid"},[2*k,2*k+1].map(i=>el("button",{class:"card les tile "+cls+(S.passed[i]?" done":"")+(i==nextLesson()?" cur":""),onclick:()=>location.hash="lesson-"+(i+1)},el("small",{},`Lesson ${i+1}`),el("h3",{},LESSONS[i][0]),el("div",{},LESSONS[i][1]),el("span",{class:"chip st"},S.passed[i]?"✓ Passed":i==nextLesson()?"Up next":mastery(i)!=null?`${mastery(i)}% mastery`:"Not started")))))}))}
 function lesson(i){
- const l=LESSONS[i],n=l[4].length;let todo=[...Array(n).keys()],good=new Set();
+ const l=LESSONS[i],n=Puzzles.SET_SIZE;let todo=[],solved=0,used=new Set();
  const head=el("div"),body=el("div");view.append(head,body);
- function header(){head.replaceChildren(el("a",{href:"#learn"},"← All lessons"),el("h2",{},`${i+1}. ${l[0]}`),el("div",{class:"dots"},[...Array(n).keys()].map(k=>el("b",{class:good.has(k)?"y":k==todo[0]?"c":""}))))}
+ function header(){head.replaceChildren(el("a",{href:"#learn"},"← All lessons"),el("h2",{},`${i+1}. ${l[0]}`),el("div",{class:"dots"},[...Array(n).keys()].map(k=>el("b",{class:k<solved?"y":k==solved?"c":""}))))}
  function intro(){header();const b=Board(),[fen,san,cap]=l[3],note=el("p",{"aria-live":"polite"});const reset=()=>b.set({game:new Chess(fen)});reset();
-  body.replaceChildren(el("div",{class:"cols"},el("div",{},b.node),el("div",{},card(el("h3",{},l[1]),el("ul",{},l[2].map(t=>el("li",{},t))),btn("Show the example",()=>{const g=new Chess(fen),m=g.move(san);b.set({game:g,last:[m.from,m.to]});note.textContent=`${m.san}: ${cap}`},true),btn("Reset",()=>{reset();note.textContent=""},true),note,btn(`Start ${n} questions`,()=>termCards(Puzzles.termsFor(i),body,run,header))))))}
+  body.replaceChildren(el("div",{class:"cols"},el("div",{},b.node),el("div",{},card(el("h3",{},l[1]),el("ul",{},l[2].map(t=>el("li",{},t))),btn("Show the example",()=>{const g=new Chess(fen),m=g.move(san);b.set({game:g,last:[m.from,m.to]});note.textContent=`${m.san}: ${cap}`},true),btn("Reset",()=>{reset();note.textContent=""},true),note,btn(`Start ${n} questions`,()=>{todo=Puzzles.pickSet(i,S.seen,n);todo.forEach(x=>used.add(x.id));termCards(Puzzles.termsFor(i),body,run,header)})))))}
  function run(){header();body.replaceChildren();
-  if(!todo.length){S.passed[i]=1;save();const nx=nextLesson(),mine=lessonsFor(S.level).includes(i);
+  if(solved>=n){S.passed[i]=1;save();const nx=nextLesson(),mine=lessonsFor(S.level).includes(i);
    body.append(card(el("div",{class:"say"},pip("happy"),el("div",{},el("h2",{},"Lesson passed!"),el("p",{},nx!=null?`Next for level ${S.level}: ${LESSONS[nx][0]}.`:mine?`Now the game: beat level ${S.level}.`:"Good revision."),nx!=null?btn("Next lesson",()=>location.hash="lesson-"+(nx+1)):btn(`Play level ${S.level}`,()=>location.hash="play")))));confetti();return}
-  question(i,todo[0],body,ok=>{const k=todo.shift();if(ok)good.add(k);else todo.push(k);run()})}
+  question(todo[0],body,ok=>{todo.shift();if(ok)solved++;else{const f=Puzzles.fresh(i,S.seen,used)||Puzzles.fresh(i,S.seen,new Set());if(f){used.add(f.id);todo.push(f)}}run()})}
  intro();
 }
 function train(){
@@ -160,9 +164,9 @@ function train(){
   if(!P){body.append(el("p",{class:"mut"},"After a loss, Stockfish turns your mistakes into drills here."));return}
   body.append(el("div",{class:"grid"},P.items.map(x=>card(el("h3",{},T[x.k][1]),el("p",{},`${x.n} time${x.n>1?"s":""} at level ${P.level}`),btn("Revise "+LESSONS[T[x.k][0]][0],()=>location.hash="lesson-"+(T[x.k][0]+1),true))),P.drills.map((x,n)=>card(el("h3",{},`Move ${x.move}${x.done?" ✓":""}`),el("p",{},`You played ${x.played}.`),btn("Solve",()=>drill(n))))));
  }
- function review(list){body.replaceChildren();if(!list.length)return menu();const key=list[0],[li,qi]=key.split(".").map(Number);
+ function review(list){body.replaceChildren();if(!list.length)return menu();const key=list[0],[li,qi]=key.split(".").map(Number),p=Puzzles.forReview(li,qi,S.seen);
   body.append(el("p",{class:"mut"},`${list.length} left · ${LESSONS[li][0]}`));
-  question(li,qi,body,(ok,missed)=>{const r=S.review[key];if(r){if(ok&&!missed){r.box++;if(r.box>3)delete S.review[key];else r.due=Date.now()+[1,3,7][r.box-1]*DAY}else r.due=Date.now()+(ok?DAY:0)}save();review(ok?list.slice(1):[...list.slice(1),key])})}
+  question(p,body,(ok,missed)=>{const r=S.review[key];if(r){if(ok&&!missed){r.box++;if(r.box>3)delete S.review[key];else r.due=Date.now()+[1,3,7][r.box-1]*DAY}else r.due=Date.now()+(ok?DAY:0)}save();review(ok?list.slice(1):[...list.slice(1),key])})}
  function drill(n){const x=S.plan.drills[n],b=Board(),fb=el("p",{"aria-live":"polite"}),side=new Chess(x.fen).turn(),extra=el("div");const bm=new Chess(x.fen).move(uci(x.best));
   const show=(g,o={})=>b.set({game:g,side,...o});
   const finish=(g,m,t)=>{x.done=true;today();save();fb.textContent=t;fb.className="ok";show(g,{last:[m.from,m.to]});const a=askBox(()=>`Position (FEN): ${x.fen}\nThe student played ${x.played}. Stockfish prefers ${bm.san}. Explain why.`);if(a)extra.replaceChildren(a)};
@@ -251,7 +255,7 @@ function play(){
    S.plan={level:rec.level,items:Object.keys(cnt).sort((x,y)=>cnt[y]-cnt[x]).map(k=>({k,n:cnt[k]})),drills:found.slice(0,5)};
    Object.keys(cnt).forEach(k=>stat(T[k][0]).game+=cnt[k]);
    S.pending=null;
-   const top=S.plan.items[0];if(top)LESSONS[T[top.k][0]][4].forEach((q,j)=>S.review[T[top.k][0]+"."+j]={box:0,due:Date.now()});
+   const top=S.plan.items[0];if(top)for(let j=0;j<Puzzles.SET_SIZE;j++)S.review[T[top.k][0]+"."+j]={box:0,due:Date.now()};
    save();busy=false;if(!alive())return route();
    status.textContent="Analysis complete.";
    side.replaceChildren(card(el("h3",{},`${found.length} serious mistake${found.length==1?"":"s"}`),el("ul",{},found.slice(0,5).map(x=>el("li",{},`Move ${x.move}: ${x.played}. Better was ${new Chess(x.fen).move(uci(x.best)).san}.`))),el("p",{},top?`Focus next on ${LESSONS[T[top.k][0]][0]}.`:"No large mistakes found. Revise the current lesson."),btn("Review the game move by move",()=>location.hash="review-"+rec.id),btn("Train these mistakes",()=>location.hash="train",true)));
