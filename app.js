@@ -7,17 +7,55 @@ function icon(n){const sv=document.createElementNS(NSV,"svg");for(const [k,v] of
 function confetti(){if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;const box=el("div",{class:"confetti","aria-hidden":"true"}),c=["--acc","--sun","--coral","--mint","--sky"];for(let i=0;i<36;i++)box.append(el("i",{style:`left:${Math.random()*100}%;background:var(${c[i%5]});animation-delay:${Math.random()*.4}s;--dx:${Math.round((Math.random()-.5)*160)}px;--r:${Math.round(Math.random()*720)}deg`}));document.body.append(box);setTimeout(()=>box.remove(),2700)}
 
 /* ---------- state ---------- */
-let S={outcome:{},seen:{},termsSeen:{},v:0,level:1,game:null,pending:null,history:[],plan:null,passed:{},stats:{},review:{},days:[],wins:0,losses:0,ts:0};
-try{const v=localStorage.getItem("rungs2")||localStorage.getItem("rungs");if(v)Object.assign(S,JSON.parse(v))}catch{}
+const CFG=window.CHESSING_CONFIG||{},CLOUD=!!(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&window.supabase),SB=CLOUD?supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY):null;
+let USER=null,AUTHING=CLOUD;   /* CLOUD: accounts on, progress lives in Supabase and never in localStorage */
+const blank=()=>({outcome:{},seen:{},termsSeen:{},v:0,level:1,game:null,pending:null,history:[],plan:null,passed:{},stats:{},review:{},days:[],wins:0,losses:0,ts:0});
+let S=blank();
+if(!CLOUD)try{const v=localStorage.getItem("rungs2")||localStorage.getItem("rungs");if(v)Object.assign(S,JSON.parse(v))}catch{}
 function addGame(game,result,level){const rec={id:Date.now(),me:game.me,level,result,moves:game.moves.slice(),date:new Date().toLocaleDateString("en-CA"),review:null};S.history.unshift(rec);S.history=S.history.slice(0,6);return rec}
 function migrate(){if(S.v!=3){S.level=Math.min(10,Math.max(1,Math.ceil(S.level/10)));S.v=3}
  if(S.pending&&!S.pending.id){const p=S.pending,rec=addGame({me:p.me,moves:p.moves},"loss",p.level||S.level);S.pending={id:rec.id}}}
 migrate();
 let remote=null,writing=false,dirty=false,syncNote="Saved in this browser";
-function save(){S.ts=Date.now();try{localStorage.setItem("rungs2",JSON.stringify(S))}catch{}push()}
+function save(){S.ts=Date.now();if(CLOUD){cloudSave();return}try{localStorage.setItem("rungs2",JSON.stringify(S))}catch{}push()}
+/* ---------- accounts (Supabase) ---------- */
+let Q=Promise.resolve(),saveTimer=null,lastErr="";
+const dbq=fn=>(Q=Q.then(fn).then(r=>{if(r?.error){lastErr=r.error.message;syncNote="Could not save to your account: "+lastErr}else syncNote="Saved to your account";return r}).catch(e=>{lastErr=String(e?.message||e);syncNote="Could not save to your account"}));
+function cloudSave(){if(!USER)return;clearTimeout(saveTimer);saveTimer=setTimeout(flush,800)}
+function flush(){clearTimeout(saveTimer);saveTimer=null;if(!USER)return Q;const {seen,outcome,...state}=S,id=USER.id;return dbq(()=>SB.from("profiles").update({state}).eq("id",id))}
+function recordHistory(p,outcome){if(!CLOUD||!USER)return;const row={puzzle_id:p.id,lesson_id:p.li+1,outcome};dbq(()=>SB.from("user_puzzle_history").upsert(row,{onConflict:"user_id,puzzle_id"}))}
+async function hydrate(){S=blank();
+ let {data:prof,error}=await SB.from("profiles").select("display_name,state").eq("id",USER.id).maybeSingle();
+ if(error)throw error;
+ if(!prof){const r=await SB.from("profiles").insert({id:USER.id,display_name:USER.user_metadata?.display_name||USER.email.split("@")[0]}).select("display_name,state").single();if(r.error)throw r.error;prof=r.data}
+ Object.assign(S,prof.state||{});S.name=prof.display_name;migrate();
+ const h=await SB.from("user_puzzle_history").select("puzzle_id,outcome,seen_at").eq("user_id",USER.id).limit(5000);if(h.error)throw h.error;
+ h.data.forEach(r=>{S.seen[r.puzzle_id]=Date.parse(r.seen_at);if(r.outcome!="seen")S.outcome[r.puzzle_id]=r.outcome});syncNote="Saved to your account"}
+async function setUser(u){if(USER&&USER.id!=u?.id)await flush();USER=u;AUTHING=true;S=blank();render0();
+ try{if(u)await hydrate()}catch(e){USER=null;S=blank();AUTHING=false;view.replaceChildren(card(el("h3",{},"Could not load your account"),el("p",{},String(e.message||e)),el("p",{class:"mut"},"Check that supabase/schema.sql has been run in your project."),btn("Log out",()=>SB.auth.signOut(),true)));return}
+ AUTHING=false;route()}
+function render0(){if(CLOUD&&view)view.replaceChildren(el("p",{class:"mut"},"Loading…"))}
+async function logout(){await flush();await SB.auth.signOut()}
+async function bootAuth(){const {data}=await SB.auth.getSession();await setUser(data.session?.user||null);
+ SB.auth.onAuthStateChange((ev,sess)=>{setTimeout(()=>{const id=sess?.user?.id||null;if(id!==(USER?.id||null))setUser(sess?.user||null)},0)})}
+addEventListener("visibilitychange",()=>{if(CLOUD&&document.hidden&&saveTimer)flush()});
+function loginView(){
+ let mode="in";const msg=el("p",{class:"msg","aria-live":"polite"}),host=el("div",{class:"auth"});
+ const draw=()=>{const email=el("input",{type:"email",autocomplete:"email",placeholder:"Email","aria-label":"Email",required:"true"}),pw=el("input",{type:"password",autocomplete:mode=="in"?"current-password":"new-password",placeholder:mode=="in"?"Password":"Password (8 or more characters)","aria-label":"Password",required:"true"}),nm=mode=="up"?el("input",{autocomplete:"nickname",placeholder:"Your name","aria-label":"Your name"}):null,go=el("button",{class:"act big",type:"submit"},mode=="in"?"Log in":"Create account");
+  const submit=async()=>{msg.textContent="";msg.className="msg";const e=email.value.trim(),p=pw.value;if(!e||!p){msg.textContent="Enter your email and password.";msg.className="msg no";return}
+   if(mode=="up"&&p.length<8){msg.textContent="Use a password of at least 8 characters.";msg.className="msg no";return}
+   go.disabled=true;try{
+    if(mode=="in"){const r=await SB.auth.signInWithPassword({email:e,password:p});if(r.error)throw r.error}
+    else{const r=await SB.auth.signUp({email:e,password:p,options:{data:{display_name:(nm.value.trim()||e.split("@")[0]).slice(0,40)}}});if(r.error)throw r.error;if(!r.data.session){msg.textContent="Check your email and click the confirmation link, then log in.";msg.className="msg ok";mode="in";draw()}}
+   }catch(x){msg.textContent=x.message||"Something went wrong. Try again.";msg.className="msg no"}go.disabled=false};
+  host.replaceChildren(card(el("div",{class:"say"},pip("happy"),el("div",{},el("h2",{},mode=="in"?"Welcome back":"Join Chessing"),el("p",{class:"mut"},mode=="in"?"Log in to continue your lessons.":"Create an account so your progress follows you."))),
+   el("form",{class:"authf",onsubmit:ev=>{ev.preventDefault();submit()}},nm,email,pw,go),msg,
+   CFG.GOOGLE_LOGIN?btn("Continue with Google",()=>SB.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}}),true):null,
+   el("p",{},mode=="in"?"New here? ":"Have an account? ",el("a",{href:"#",onclick:ev=>{ev.preventDefault();mode=mode=="in"?"up":"in";msg.textContent="";draw()}},mode=="in"?"Create an account":"Log in"))))};
+ draw();view.append(host)}
 async function push(){if(!remote)return;dirty=true;if(writing)return;writing=true;
  while(dirty){dirty=false;try{await remote.set({json:JSON.stringify(S)});syncNote="Saved to your account"}catch{syncNote="Saved in this browser (account sync failed)"}}writing=false}
-async function connect(){if(!window.claude?.use)return;
+async function connect(){if(CLOUD||!window.claude?.use)return;
  try{const [db,user]=await Promise.all([claude.use("db"),claude.use("user")]);if(!db||!user)return;
   const id=await user.id();if(!id)return;const ref=db.doc(`data/users/${id}/progress`);
   const snap=await ref.get();if(snap.exists){const r=JSON.parse(snap.data().json);if(r.ts>S.ts&&!busy){S=Object.assign(S,{v:0},r);migrate();remote=ref;try{localStorage.setItem("rungs2",JSON.stringify(S))}catch{}syncNote="Saved to your account";route();return}}
@@ -83,7 +121,7 @@ async function tutor(prompt,out,b){if(b)b.disabled=true;out.textContent="Coach i
 function askBox(context){if(!sample)return null;const out=el("p",{class:"msg","aria-live":"polite"});const b=btn("Ask the AI coach to explain",()=>tutor(context(),out,b),true);return el("div",{},b,out)}
 
 /* ---------- puzzle history: every puzzle id the student has been shown (local store; mirrors the user_puzzle_history table in supabase/schema.sql) ---------- */
-function markSeen(p){S.seen[p.id]=Date.now();save()}
+function markSeen(p){const first=!S.seen[p.id];S.seen[p.id]=Date.now();save();if(first)recordHistory(p,"seen")}
 const seenSet=()=>S.seen;
 
 /* ---------- question runner (lessons and review) ---------- */
@@ -93,8 +131,8 @@ function question(p,host,onSolved){
  const wanted=()=>{const mv=g.moves({verbose:true});if(q.a=="#")return mv.filter(m=>m.san.endsWith("#"));if(q.t=="m")return mv.filter(m=>q.a.includes(m.san));return[]};
  const squares=()=>{if(q.a=="+")return[...new Set(g.moves({verbose:true}).filter(m=>/[+#]/.test(m.san)).map(m=>m.to))];if(typeof q.a=="string")return g.moves({square:q.a.slice(1),verbose:true}).map(m=>m.to);return q.a};
  const say=(t,c)=>{fb.textContent=t;fb.className=c||""};
- function miss(){if(!missed){missed=true;stat(li).bad++;S.review[li+"."+qi]={box:0,due:Date.now()};S.seen[p.id]=S.seen[p.id]||Date.now();save()}}
- function done(revealed){solved=true;today();if(!revealed&&!missed)stat(li).ok++;if(!revealed)S.outcome[p.id]=missed?"missed":"passed";save();
+ function miss(){if(!missed){missed=true;stat(li).bad++;S.review[li+"."+qi]={box:0,due:Date.now()};S.seen[p.id]=S.seen[p.id]||Date.now();recordHistory(p,"missed");save()}}
+ function done(revealed){solved=true;today();if(!revealed&&!missed)stat(li).ok++;if(!revealed){S.outcome[p.id]=missed?"missed":"passed";recordHistory(p,S.outcome[p.id])}save();
   say((revealed?"Answer shown. ":"Correct. ")+q.why,revealed?"no":"ok");tools.hidden=true;opts.querySelectorAll("button").forEach(b=>b.disabled=true);
   next.append(btn("Continue",()=>onSolved(!revealed,missed)));
   const a=askBox(()=>`Position (FEN): ${q.f}\nQuestion: ${q.p}\nVerified explanation: ${q.why}\nExplain the idea for this student and how to spot it in a real game.`);if(a)extra.append(a)}
@@ -318,11 +356,12 @@ function coach(){
 }
 const NAV=[["home","Today","home"],["learn","Lessons","book"],["play","Play","play"],["train","Train","train"],["games","Games","games"],["coach","Coach","coach"]];
 function route(){
- window.onkeydown=null;const h=location.hash.slice(1)||"home",m=h.match(/^lesson-(\d+)$/),rv=h.match(/^review-(\d+)$/);view.replaceChildren();
+ window.onkeydown=null;if(CLOUD&&(AUTHING||!USER)){view.replaceChildren();$("nav").replaceChildren();$("top").replaceChildren(el("span",{class:"brand-m"},pip("happy"),"Chessing"));if(!AUTHING)loginView();else render0();return}
+ const h=location.hash.slice(1)||"home",m=h.match(/^lesson-(\d+)$/),rv=h.match(/^review-(\d+)$/);view.replaceChildren();
  $("nav").replaceChildren(...NAV.map(([k,t,ic])=>{const on=h==k||m&&k=="learn"||rv&&k=="games";return el("a",{href:"#"+k,class:on?"on":"","aria-current":on?"page":null},icon(ic),el("span",{},t))}));
  const n=streak();
- $("top").replaceChildren(el("span",{class:"brand-m"},pip("happy"),"Chessing"),el("span",{class:"chip c-acc"},`Level ${S.level} · about ${rating(S.level)}`),el("span",{class:"chip c-sun"},icon("flame"),`${n} day${n==1?"":"s"}`),el("span",{class:"chip c-mint"},icon("check"),`${Object.keys(S.passed).length}/20 lessons`));
+ $("top").replaceChildren(el("span",{class:"brand-m"},pip("happy"),"Chessing"),el("span",{class:"chip c-acc"},`Level ${S.level} · about ${rating(S.level)}`),el("span",{class:"chip c-sun"},icon("flame"),`${n} day${n==1?"":"s"}`),el("span",{class:"chip c-mint"},icon("check"),`${Object.keys(S.passed).length}/20 lessons`),CLOUD?el("button",{class:"chip out",onclick:logout,"aria-label":"Log out"},`${S.name||"Account"} · Log out`):null);
  if(m&&LESSONS[m[1]-1])lesson(m[1]-1);else if(rv)reviewPage(rv[1]);else({home,learn,play,train,games,coach}[h]||home)();
 }
 $("brand").append(pip("happy"),el("span",{},"Chessing"));
-window.onhashchange=route;startEngine();route();connect();initAI();
+window.onhashchange=route;startEngine();if(CLOUD)bootAuth();else{route();connect()}initAI();

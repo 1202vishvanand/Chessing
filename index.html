@@ -49,6 +49,7 @@ button.alt{background:var(--card);color:var(--acc);border:2px solid var(--line);
 a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 .ok{color:var(--good);font-weight:800}.no{color:var(--bad);font-weight:800}p.ok,p.no{padding:10px 14px;border-radius:14px}p.ok{background:var(--t-mint)}p.no{background:var(--t-coral)}
 .dots{display:flex;gap:6px;margin:8px 0 14px}.dots b{flex:1;height:10px;background:var(--line);border-radius:99px}.dots b.y{background:var(--mint)}.dots b.c{background:var(--acc)}
+.auth{max-width:420px;margin:24px auto}.authf{display:flex;flex-direction:column;gap:10px;margin:12px 0}.authf input{flex:none;width:100%;box-sizing:border-box}button.chip.out{font-family:inherit;color:inherit;cursor:pointer}.msg.ok{color:var(--good)}.msg.no{color:var(--bad)}
 .opt{display:block;width:100%;text-align:left}button.opt.right{background:var(--t-mint);color:var(--good);box-shadow:0 4px 0 var(--mint);opacity:1}button.opt.wrong{background:var(--t-coral);color:var(--bad);box-shadow:0 4px 0 var(--coral);opacity:1}button.opt:disabled{cursor:default}
 input{flex:1;min-width:0;font:inherit;padding:10px 12px;background:var(--card);color:var(--fg);border:2px solid var(--line);border-radius:14px}
 .bw{position:relative}.arr{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;opacity:.85}.arr line{stroke:var(--agood)}.arr polygon{fill:var(--agood)}.arr line.bad{stroke:var(--abad)}.arr polygon.bad{fill:var(--abad)}
@@ -70,6 +71,8 @@ h2{font-size:24px}.hero{padding:18px}.hero .pip{width:84px}}
 <aside class="side"><h1 class="brand" id="brand"></h1><nav id="nav" aria-label="Main"></nav></aside>
 <div class="mainc"><div class="top" id="top"></div><main id="view"></main></div>
 </div>
+<script charset="utf-8" src="config.js"></script>
+<script charset="utf-8" src="vendor/supabase.js"></script>
 <script charset="utf-8" src="chess.js"></script>
 <script charset="utf-8" src="lessons.js"></script>
 <script charset="utf-8" src="puzzles_extra.js"></script>

@@ -57,3 +57,16 @@ Stockfish files you distribute: keep the licence and make the source available. 
 https://github.com/official-stockfish/Stockfish and the npm package `stockfish`.
 chess.js is BSD-2-Clause. The Fredoka and Nunito fonts are under the SIL Open Font License.
 The rest of the code is yours to use as you like.
+
+## Accounts (Supabase)
+
+Without setup the app runs as before and saves progress in this browser. To turn on sign-up, login and per-user progress:
+
+1. Create a free project at supabase.com.
+2. SQL editor: paste `supabase/schema.sql` (in the GitHub repo) and run it. It creates `profiles` and `user_puzzle_history` with Row Level Security.
+3. Project settings, API: copy the **Project URL** and the **anon public** key into `config.js`. Never put the `service_role` key anywhere in this site.
+4. Authentication, URL configuration: set the Site URL to your site address (for GitHub Pages, `https://<user>.github.io/Chessing/`).
+5. Optional: Authentication, Providers, Google, then set `GOOGLE_LOGIN:true` in `config.js`.
+6. Email sign-ups need the confirmation link by default. For quick testing, switch off "Confirm email" under Authentication, Providers, Email.
+
+Once the URL is set, visitors who are not signed in only see the login page.
