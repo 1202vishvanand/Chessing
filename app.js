@@ -47,7 +47,7 @@ function loginView(){
    if(mode=="up"&&p.length<8){msg.textContent="Use a password of at least 8 characters.";msg.className="msg no";return}
    go.disabled=true;try{
     if(mode=="in"){const r=await SB.auth.signInWithPassword({email:e,password:p});if(r.error)throw r.error}
-    else{const r=await SB.auth.signUp({email:e,password:p,options:{data:{display_name:(nm.value.trim()||e.split("@")[0]).slice(0,40)}}});if(r.error)throw r.error;if(!r.data.session){msg.textContent="Check your email and click the confirmation link, then log in.";msg.className="msg ok";mode="in";draw()}}
+    else{const r=await SB.auth.signUp({email:e,password:p,options:{emailRedirectTo:location.origin+location.pathname,data:{display_name:(nm.value.trim()||e.split("@")[0]).slice(0,40)}}});if(r.error)throw r.error;if(!r.data.session){msg.textContent="Check your email and click the confirmation link, then log in.";msg.className="msg ok";mode="in";draw()}}
    }catch(x){msg.textContent=x.message||"Something went wrong. Try again.";msg.className="msg no"}go.disabled=false};
   host.replaceChildren(card(el("div",{class:"say"},pip("happy"),el("div",{},el("h2",{},mode=="in"?"Welcome back":"Join Chessing"),el("p",{class:"mut"},mode=="in"?"Log in to continue your lessons.":"Create an account so your progress follows you."))),
    el("form",{class:"authf",onsubmit:ev=>{ev.preventDefault();submit()}},nm,email,pw,go),msg,
